@@ -1,0 +1,81 @@
+@font-face{font-family:Festive;src:url(/fonts/heading.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Nunito;src:url(/fonts/body-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Nunito;src:url(/fonts/body-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Nunito;src:url(/fonts/body-800.woff2) format('woff2');font-weight:800;font-display:swap}
+:root{--red:#9b0f24;--deep:#3d0410;--green:#0b6b47;--pine:#063a28;--gold:#f2c14e;--cream:#fff4dc;--ink:#3a1a12}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--deep)}
+body{margin:0;min-height:100vh;font:400 17px/1.5 Nunito,system-ui,sans-serif;color:var(--cream);
+  background:radial-gradient(120% 70% at 50% 0,var(--red),var(--deep) 60%,var(--pine)) fixed}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#lights{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-around;border-top:2px solid #1d2b20;z-index:6;pointer-events:none}
+#lights i{width:11px;height:17px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 4px var(--c);animation:twinkle 1.8s ease-in-out infinite alternate}
+@keyframes twinkle{to{opacity:.25;box-shadow:0 0 3px 1px var(--c)}}
+main{max-width:480px;margin:0 auto;padding:44px 16px 80px;position:relative;z-index:1}
+h1,h2,h3{font-family:Festive,cursive;font-weight:700;line-height:1.1;margin:0 0 10px;text-align:center}
+h1{font-size:2.9rem;color:var(--gold);text-shadow:0 3px 0 #0006,0 0 24px #f2c14e66}
+h2{font-size:1.9rem}
+h3{font-size:1.5rem}
+.lead{text-align:center;margin:0 0 20px}
+.card{background:var(--cream);color:var(--ink);border:3px solid var(--gold);border-radius:20px;padding:18px;margin:0 0 18px;box-shadow:0 10px 28px #0007}
+.card h2,.card h3{color:var(--red)}
+.card.green{background:var(--green);color:var(--cream)}
+.card.green h2,.card.green h3{color:var(--gold)}
+label{display:block;font-weight:800;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:#fffdf6;border:2px solid #c99a34;border-radius:12px;padding:12px}
+textarea{resize:vertical}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{display:block;width:100%;min-height:54px;margin-top:12px;font:800 1.1rem Nunito,system-ui,sans-serif;border-radius:999px;border:2px solid #fff3;cursor:pointer;
+  background:linear-gradient(#ffd977,#e3a92c);color:var(--deep);box-shadow:0 4px 0 #8a5d0c,0 8px 18px #0005}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d0c}
+button.red{background:linear-gradient(#bd1c33,#8a0b1e);color:var(--cream);box-shadow:0 4px 0 #4a0410}
+button.green{background:linear-gradient(#128a5d,#0a5c3d);color:var(--cream);box-shadow:0 4px 0 #04301f}
+button:disabled{opacity:.55;cursor:default}
+button.small{width:auto;min-height:44px;font-size:.95rem;padding:0 18px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{width:auto;margin:0;min-height:44px;padding:0 16px;font-size:1rem;background:#fffdf6;color:var(--ink);border:2px solid #c99a34;box-shadow:none}
+.chips button[aria-pressed=true]{background:var(--green);color:var(--cream);border-color:var(--gold)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #c99a34}
+.row span{overflow-wrap:anywhere;min-width:0}
+.row button{flex:none}
+.error{background:#fff;color:var(--red);border:2px solid var(--red);border-radius:12px;padding:12px;margin-top:12px;font-weight:700}
+.muted{opacity:.8;font-size:.92rem}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);visibility:hidden;background:var(--cream);color:var(--ink);border:2px solid var(--gold);border-radius:999px;padding:10px 20px;font-weight:800;z-index:20;transition:.3s;width:max-content;max-width:90vw;text-align:center}
+#toast.show{transform:translate(-50%,0);visibility:visible}
+
+/* gift box */
+.gift{--s:170px;position:relative;width:var(--s);height:var(--s);margin:56px auto 24px}
+.gift .box,.gift .lid{position:absolute;left:0;right:0;background:linear-gradient(90deg,transparent 42%,var(--gold) 42% 58%,transparent 58%),var(--green);border:2px solid #04301f}
+.gift .box{bottom:0;height:68%;border-radius:8px}
+.gift .lid{top:18%;height:20%;margin:0 -10px;border-radius:8px;transition:transform .8s cubic-bezier(.2,1.5,.4,1),opacity .8s .3s;z-index:2}
+.gift .bow{position:absolute;bottom:100%;left:50%;width:100px;height:38px;transform:translateX(-50%)}
+.gift .bow::before,.gift .bow::after{content:"";position:absolute;bottom:0;width:36px;height:22px;border:10px solid var(--gold);border-radius:50% 50% 10% 50%}
+.gift .bow::before{left:0;transform:rotate(20deg)}
+.gift .bow::after{right:0;transform:rotate(-20deg) scaleX(-1)}
+.gift.wiggle{animation:wiggle 1.4s ease-in-out infinite}
+@keyframes wiggle{0%,60%,100%{transform:rotate(0)}70%,90%{transform:rotate(-5deg)}80%{transform:rotate(5deg)}}
+.gift.open .lid{transform:translateY(-110px) rotate(-24deg);opacity:0}
+.gift.open .box::before{content:"✨";position:absolute;left:50%;bottom:calc(100% - 20px);width:150px;height:110px;margin-left:-75px;display:grid;place-items:center;font-size:3.5rem;background:radial-gradient(closest-side,#ffe9a8,#f2c14e66 55%,transparent);animation:pop .8s .2s both}
+.pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(50px) scale(.4)}}
+.bigname{font-family:Festive,cursive;font-size:2.8rem;line-height:1.1;text-align:center;color:var(--red);overflow-wrap:anywhere;margin:6px 0}
+
+/* shuffle */
+.shuffle{position:relative;height:230px;margin:10px 0}
+.shuffle div{position:absolute;left:50%;top:60px;width:130px;margin-left:-65px;padding:28px 6px;text-align:center;background:var(--cream);color:var(--red);border:3px solid var(--gold);border-radius:14px;font:700 1.3rem Festive,cursive;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:0 8px 18px #0006;animation:shuf .9s ease-in-out infinite}
+@keyframes shuf{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-110px,-30px) rotate(-14deg)}50%{transform:translate(0,50px) rotate(6deg)}75%{transform:translate(110px,-30px) rotate(14deg)}}
+
+/* notes under the door */
+.door{background:linear-gradient(#5a2a12,#3b1a0a);border:3px solid #24100a;border-bottom:8px solid var(--gold);border-radius:90px 90px 6px 6px;padding:40px 14px 14px;overflow:hidden;margin-top:8px}
+.note{background:#fffbea;color:var(--ink);padding:12px 14px;margin:0 8px 12px 0;border-radius:3px;box-shadow:0 5px 10px #0008;transform:rotate(-1.4deg);overflow-wrap:anywhere}
+.note.mine{margin:0 0 12px 28px;background:#e2f4e6;transform:rotate(1.2deg)}
+.note b{display:block;color:var(--red);font:700 1.15rem Festive,cursive}
+.note.new{animation:slide 1s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes slide{from{opacity:0;transform:translateY(140px) rotate(7deg)}}
+.door .empty{text-align:center;color:var(--cream);margin:10px 0}
+
+.drum{font-size:4.5rem;text-align:center;animation:drum .12s linear infinite alternate}
+@keyframes drum{from{transform:rotate(-8deg)}to{transform:rotate(8deg) scale(1.08)}}
+.stage{min-height:280px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#snow{display:none}}
