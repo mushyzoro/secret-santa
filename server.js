@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 import { draw, explain } from './draw.js';
-import { fileStore, redisStore } from './store.js';
+import { fileStore } from './store.js';
 import { aiEnabled, rewordHint, giftIdeas } from './ai.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -227,7 +227,7 @@ export function createHandler(store) {
       const route = url.searchParams.get('route');
       const path = route === null ? url.pathname : `/api/${route}`;
       if (path.startsWith('/api/')) {
-        need(store, 'Storage is not set up yet. Connect a Redis database to this project, then redeploy.', 503);
+        need(store, 'Storage is not set up yet. Add the Supabase settings to this project, then redeploy.', 503);
         const body = req.method === 'POST' || req.method === 'PUT' ? await readBody(req) : {};
         for (let attempt = 0; ; attempt++) {
           try {

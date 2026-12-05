@@ -1,30 +1,34 @@
-// Runs the Vercel entry point against a stand-in for Redis REST.
+// Runs the Vercel entry point against a stand-in for Supabase.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
-const db = new Map();
-const redis = createServer(async (req, res) => {
+// Stand-in for Supabase's REST API.
+const rows = [];
+const supabase = createServer(async (req, res) => {
   let raw = '';
   for await (const c of req) raw += c;
-  const [cmd, ...a] = JSON.parse(raw);
-  let result = null;
-  if (cmd === 'GET') result = db.get(a[0]) ?? null;
-  if (cmd === 'MSET') for (let i = 0; i < a.length; i += 2) db.set(a[i], a[i + 1]);
-  if (cmd === 'EVAL') {
-    const n = a[1];
-    const keys = a.slice(2, 2 + n);
-    const [prev, next, id] = a.slice(2 + n);
-    result = db.get(keys[0]) === prev ? 1 : 0;
-    if (result) { db.set(keys[0], next); keys.slice(1).forEach((k) => db.set(k, id)); }
+  const body = raw ? JSON.parse(raw) : undefined;
+  const url = new URL(req.url, 'http://x');
+  const eq = (name) => url.searchParams.get(name)?.replace(/^eq\./, '');
+  assert.equal(req.headers.apikey, 'sb_secret_test');
+  let out = [];
+  if (req.method === 'POST') { rows.push({ rev: 1, ...body }); out = [rows.at(-1)]; }
+  if (req.method === 'GET') {
+    const member = url.searchParams.get('tokens')?.match(/^cs\.\{"(.+)"\}$/)[1];
+    out = rows.filter((r) => (member ? r.tokens.includes(member) : r.host_token === eq('host_token')));
   }
-  res.end(JSON.stringify({ result }));
+  if (req.method === 'PATCH') {
+    const found = rows.find((r) => r.id === eq('id') && r.rev === Number(eq('rev')));
+    if (found) out = [Object.assign(found, body)];
+  }
+  res.end(JSON.stringify(out));
 });
 const listen = async (s) => { await new Promise((r) => s.listen(0, r)); return `http://127.0.0.1:${s.address().port}`; };
 
-test('Vercel entry point: full flow on Redis, including writes at the same moment', async () => {
-  process.env.KV_REST_API_URL = await listen(redis);
-  process.env.KV_REST_API_TOKEN = 'test';
+test('Vercel entry point: full flow on Supabase, including writes at the same moment', async () => {
+  process.env.SUPABASE_URL = await listen(supabase);
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
   const { default: handler } = await import('../api/index.js');
   // Like Vercel: the path arrives as ?route= and the body is already parsed.
   const fn = createServer(async (req, res) => {
@@ -48,5 +52,5 @@ test('Vercel entry point: full flow on Redis, including writes at the same momen
   for (const [i, t] of tokens.entries()) assert.deepEqual((await call(`p/${t}`)).wishlist, [`wish ${i}`]);
   assert.equal((await call('p/nope')).status, 404);
   fn.close();
-  redis.close();
+  supabase.close();
 });

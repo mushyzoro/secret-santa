@@ -19,11 +19,12 @@ Only the hint draft, or the wishlist and budget, are sent. Names from the list a
 
 ## Put it online with Vercel
 
-1. Import this repository in Vercel.
-2. In the project, open **Storage** and connect an **Upstash Redis** database. This adds the connection settings
-   (`KV_REST_API_URL` and `KV_REST_API_TOKEN`, or the `UPSTASH_REDIS_REST_*` pair).
-3. Optional: under **Settings, Environment Variables**, add `SANTA_ANTHROPIC_API_KEY` for the AI buttons.
-4. Redeploy.
+1. In Supabase, open **SQL Editor**, paste all of `supabase/schema.sql` and run it.
+2. Import this repository in Vercel.
+3. Under **Settings, Environment Variables**, add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or
+   `SUPABASE_SERVICE_ROLE_KEY`). Use the secret key, never the public one, and never commit it.
+4. Optional: add `SANTA_ANTHROPIC_API_KEY` for the AI buttons.
+5. Redeploy.
 
 Anyone who finds the site can create an event, and with an API key set, use the AI buttons at your cost.
 Set a spending limit on the key.
@@ -37,7 +38,7 @@ single instance.
 
 - No screen or request gives the host the pairs before Reveal day, which unlocks on the gift date (India time).
 - Links open without a password. The host holds every link, so the host could open someone else's. This is trust based.
-- Whoever controls the server or database can read the draw and notes (`data/events.json`, or Redis).
+- Whoever controls the server or database can read the draw and notes (`data/events.json`, or Supabase).
 - Anyone who has a link can use it, so send each one privately.
 - Keep the host link safe. It cannot be recovered from the app.
 - After the draw, the list and rules are sealed. To change them, create a new event.

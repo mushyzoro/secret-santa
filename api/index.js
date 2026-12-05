@@ -1,8 +1,8 @@
 // Vercel entry point. Pages in public/ are served by Vercel itself; this answers /api/*.
 import { createHandler } from '../server.js';
-import { redisStore } from '../store.js';
+import { supabaseStore } from '../store.js';
 
-const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const secret = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const url = process.env.SUPABASE_URL;
+const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-export default createHandler(url && secret ? redisStore(url, secret) : null);
+export default createHandler(url && secret ? supabaseStore(url, secret) : null);
