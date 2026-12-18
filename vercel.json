@@ -4,8 +4,10 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/api/:route*", "destination": "/api?route=:route*" },
+    { "source": "/admin", "destination": "/index.html" },
     { "source": "/host/:token", "destination": "/index.html" },
-    { "source": "/p/:token", "destination": "/index.html" }
+    { "source": "/p/:token", "destination": "/index.html" },
+    { "source": "/join/:token", "destination": "/index.html" }
   ],
   "headers": [
     {

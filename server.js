@@ -54,6 +54,7 @@ export function createHandler(store) {
     return { ev: rec.ev, save };
   };
   const hostEvent = (t) => open('host', t, "This host link doesn't open any event.");
+  const joinEvent = (t) => open('join', t, "This join link doesn't open any event. Ask your host for a new one.");
   const participant = async (t) => {
     const missing = "This secret link doesn't open anything.";
     const { ev, save } = await open('p', t, missing);
@@ -67,6 +68,8 @@ export function createHandler(store) {
     name: ev.name, budget: ev.budget, date: ev.date, drawn: Boolean(ev.assign),
     names: ev.people.map((p) => p.name), blocked: ev.blocked,
     links: ev.assign ? ev.people.map((p) => ({ name: p.name, path: `/p/${p.token}` })) : [],
+    joinPath: !ev.assign && ev.joinToken ? `/join/${ev.joinToken}` : null,
+    listed: ev.listed !== false,
     revealOpen: Boolean(ev.assign) && today() >= ev.date,
   });
 
@@ -99,11 +102,21 @@ export function createHandler(store) {
 
   async function api(method, parts, body) {
     const [kind, t, action] = parts;
+    if (kind === 'events' && method === 'GET' && !t) {
+      // Public list for the home page: only what is needed to pick one, and only events people can still join.
+      const now = today();
+      const events = (await store.listOpen(now))
+        .filter((e) => e.date >= now)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name))
+        .slice(0, 50)
+        .map((e) => ({ name: e.name, date: e.date, budget: e.budget, path: `/join/${e.joinToken}` }));
+      return { events };
+    }
     if (kind === 'events' && method === 'POST' && !t) {
       const s = parseSetup(body);
       const id = token();
       const ev = {
-        id, hostToken: token(), name: s.name, budget: s.budget, date: s.date, blocked: s.blocked,
+        id, hostToken: token(), joinToken: token(), listed: true, name: s.name, budget: s.budget, date: s.date, blocked: s.blocked,
         people: s.names.map((name) => ({ name, token: token(), wishlist: [] })), assign: null, notes: [],
       };
       await store.create(ev);
@@ -112,11 +125,27 @@ export function createHandler(store) {
     if (kind === 'host') {
       const { ev, save } = await hostEvent(t);
       if (method === 'GET' && !action) return hostView(ev);
+      if (method === 'DELETE' && !action) {
+        // Gone for good: the host link, the join link and every secret link stop working.
+        await store.remove(ev.id);
+        return { removed: true };
+      }
       if (method === 'PUT' && !action) {
         need(!ev.assign, 'The draw is done, so the list is sealed.', 409);
+        // People can join while the host edits. Don't let a save drop them without the host seeing.
+        need(!Array.isArray(body.base) || body.base.join('\n') === ev.people.map((p) => p.name).join('\n'),
+          'Someone joined while you were editing. Reload to see them, then save again.', 409);
         const s = parseSetup(body);
         Object.assign(ev, { name: s.name, budget: s.budget, date: s.date, blocked: s.blocked });
         ev.people = s.names.map((name) => ev.people.find((p) => p.name === name) || { name, token: token(), wishlist: [] });
+        await save();
+        return hostView(ev);
+      }
+      if (method === 'PUT' && action === 'listed') {
+        // Hidden events drop off the home page list; their join link still works.
+        need(!ev.assign, 'The draw is done, so the event is no longer listed.', 409);
+        need(typeof body.listed === 'boolean', 'Choose whether to show the event.');
+        ev.listed = body.listed;
         await save();
         return hostView(ev);
       }
@@ -145,6 +174,22 @@ export function createHandler(store) {
           }
         }
         return { pairs };
+      }
+    }
+    if (kind === 'join' && !action) {
+      const { ev, save } = await joinEvent(t);
+      if (method === 'GET') return { event: ev.name, budget: ev.budget, date: ev.date, open: !ev.assign };
+      if (method === 'POST') {
+        need(!ev.assign, 'The names have already been drawn, so this event is closed.', 409);
+        const name = clean(body.name, 40);
+        need(name, 'Tell us your name.');
+        need(ev.people.length < 100, 'This event is full.', 409);
+        need(!ev.people.some((p) => p.name.toLowerCase() === name.toLowerCase()),
+          `Someone called ${name} is already in. Add an initial to tell you apart.`, 409);
+        const person = { name, token: token(), wishlist: [] };
+        ev.people.push(person);
+        await save();
+        return { name, path: `/p/${person.token}` };
       }
     }
     if (kind === 'p') {
@@ -209,8 +254,8 @@ export function createHandler(store) {
     return body;
   }
 
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-  const files = new Set(['index.html', 'app.js', 'style.css', 'fonts/heading.woff2', 'fonts/body-400.woff2', 'fonts/body-700.woff2', 'fonts/body-800.woff2']);
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png' };
+  const files = new Set(['index.html', 'app.js', 'style.css', 'logo.png','fonts/heading.woff2', 'fonts/body-400.woff2', 'fonts/body-700.woff2', 'fonts/body-800.woff2']);
 
   return async (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -239,10 +284,10 @@ export function createHandler(store) {
         }
       }
       let name = path.slice(1);
-      if (path === '/' || /^\/(host|p)\/[\w-]+$/.test(path)) name = 'index.html';
+      if (path === '/' || path === '/admin' || /^\/(host|p|join)\/[\w-]+$/.test(path)) name = 'index.html';
       if (!files.has(name)) { res.writeHead(404); return res.end('Not found'); }
       const content = await readFile(join(root, 'public', name));
-      res.writeHead(200, { 'content-type': types[extname(name)], 'cache-control': name.startsWith('fonts/') ? 'max-age=604800' : 'no-cache' });
+      res.writeHead(200, { 'content-type': types[extname(name)], 'cache-control': name.startsWith('fonts/') || name === 'logo.png' ? 'max-age=604800' : 'no-cache' });
       res.end(content);
     } catch (e) {
       if (e instanceof Problem) return send(e.status, { error: e.message, ...e.extra });

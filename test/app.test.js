@@ -53,9 +53,39 @@ test('full flow keeps the secret', async () => {
     const res = await fetch(`${base}/api/${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
     return { status: res.status, ...(await res.json()) };
   };
-  const setup = { name: 'Party', budget: 500, date: '2099-12-24', names: ['Asha', 'Ravi', 'Meena', 'Dev'], blocked: [[0, 1], [0, 2], [0, 3]] };
+  const setup = { name: 'Party', budget: 500, date: '2099-12-24', names: ['Asha', 'Ravi', 'Meena'], blocked: [[0, 1], [0, 2]] };
   const { hostToken } = await call('events', 'POST', setup);
   const h = `host/${hostToken}`;
+
+  // The home page lists the open event, with nothing secret in it.
+  const listed = await call('events');
+  assert.deepEqual(listed.events, [{ name: 'Party', date: '2099-12-24', budget: 500, path: (await call(h)).joinPath }]);
+  assert.ok(!JSON.stringify(listed).includes(hostToken));
+  // The host can hide it from the list; the join link keeps working.
+  assert.equal((await call(`${h}/listed`, 'PUT', { listed: 'no' })).status, 400);
+  assert.equal((await call(`${h}/listed`, 'PUT', { listed: false })).listed, false);
+  assert.deepEqual((await call('events')).events, []);
+  assert.equal((await call(`join/${listed.events[0].path.slice(6)}`)).open, true);
+  assert.equal((await call(`${h}/listed`, 'PUT', { listed: true })).listed, true);
+  assert.equal((await call('events')).events.length, 1);
+
+  // Dev registers with the join link instead of being typed in by the host.
+  const j = `join/${(await call(h)).joinPath.slice(6)}`;
+  assert.deepEqual(await call(j), { status: 200, event: 'Party', budget: 500, date: '2099-12-24', open: true });
+  assert.ok(!JSON.stringify(await call(j)).match(/Asha|token/));
+  const before = (await call(h)).names;
+  const dev = await call(j, 'POST', { name: '  Dev ' });
+  assert.equal(dev.name, 'Dev');
+  assert.match(dev.path, /^\/p\/[\w-]+$/);
+  assert.equal((await call(j, 'POST', { name: 'dev' })).status, 409);
+  assert.equal((await call(j, 'POST', { name: ' ' })).status, 400);
+  assert.equal((await call('join/nope')).status, 404);
+  // A host save based on the list from before Dev joined must not drop Dev.
+  assert.equal((await call(h, 'PUT', { ...setup, base: before })).status, 409);
+  setup.names.push('Dev');
+  setup.blocked.push([0, 3]);
+  assert.equal((await call(h, 'PUT', { ...setup, base: [...before, 'Dev'] })).status, 200);
+
   const stuck = await call(`${h}/draw`, 'POST', {});
   assert.equal(stuck.status, 422);
   assert.match(stuck.error, /Asha/);
@@ -65,6 +95,12 @@ test('full flow keeps the secret', async () => {
   assert.equal(drawn.status, 200);
   assert.equal((await call(`${h}/draw`, 'POST', {})).status, 409);
   assert.equal((await call(h, 'PUT', setup)).status, 409);
+  assert.equal((await call(j, 'POST', { name: 'Late' })).status, 409);
+  assert.equal((await call(j)).open, false);
+  assert.deepEqual((await call('events')).events, []);
+  assert.equal((await call(`${h}/listed`, 'PUT', { listed: true })).status, 409);
+  assert.equal(drawn.joinPath, null);
+  assert.equal(drawn.links.find((l) => l.name === 'Dev').path, dev.path);
   assert.ok(!JSON.stringify(drawn).match(/assign|receiver|wishlist|notes/));
   assert.equal((await call(`${h}/reveal`)).status, 403);
 
@@ -93,6 +129,9 @@ test('full flow keeps the secret', async () => {
   assert.equal((await call(`p/${tokens.Asha}/ideas`, 'POST', {})).status, 503);
   assert.equal((await call('p/nope')).status, 404);
   assert.equal((await fetch(`${base}/data/events.json`)).status, 404);
+  // The setup page lives on /admin; both it and the front page serve the app shell.
+  for (const page of ['/', '/admin', '/join/abc']) assert.equal((await fetch(`${base}${page}`)).status, 200);
+  assert.equal((await fetch(`${base}/admin/x`)).status, 404);
 
   // Survives a restart, and reveal opens on the gift date.
   server.close();
@@ -103,5 +142,14 @@ test('full flow keeps the secret', async () => {
   const { pairs } = await call(`${h}/reveal`);
   assert.equal(pairs.length, 4);
   for (const p of pairs) assert.equal(views[p.giver].match.name, p.receiver);
+
+  // Removing the event closes every link, and it survives a restart.
+  assert.deepEqual(await call(h, 'DELETE'), { status: 200, removed: true });
+  for (const path of [h, `p/${tokens.Asha}`, j]) assert.equal((await call(path)).status, 404);
+  assert.equal((await call(h, 'DELETE')).status, 404);
+  server.close();
+  server = createApp({ dataDir: dir });
+  await start();
+  assert.equal((await call(h)).status, 404);
   server.close();
 });

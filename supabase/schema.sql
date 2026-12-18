@@ -7,6 +7,8 @@ create table if not exists public.santa_events (
   data jsonb not null
 );
 create index if not exists santa_events_tokens on public.santa_events using gin (tokens);
+-- Join links, so people can add themselves before the draw.
+alter table public.santa_events add column if not exists join_token text unique;
 
 create table if not exists public.santa_uses (
   key text not null,

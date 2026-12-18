@@ -110,7 +110,96 @@ function setupForm(existing, onSave) {
     error, save);
 }
 
-function home() {
+// The public front page. Creating events lives on /admin.
+function landing() {
+  const list = el('div', { class: 'card', style: 'margin-top:22px', 'aria-live': 'polite', hidden: true });
+  const pick = button('Join an event 🎄', async () => {
+    const { events } = await api('events');
+    list.replaceChildren(el('h3', {}, 'Pick your event'),
+      ...(events.length
+        ? events.map((e) => el('a', { class: 'button green event', href: e.path },
+          el('span', {}, e.name), el('small', {}, `${niceDate(e.date)} · ${rupees(e.budget)}`)))
+        : [el('p', { class: 'muted' }, 'No events are open right now. Ask your host for the join link.')]));
+    list.hidden = false;
+    list.querySelector('a')?.focus();
+  }, 'red');
+  app.classList.add('home');
+  show(el('h1', {}, 'Secret Santa'), el('p', { class: 'lead' }, 'Shh… something is being wrapped.'), gift('wiggle'),
+    pick, list);
+  // Hosting sits in the corner as a round Christmas-tree button, outside the main column.
+  document.querySelector('.hat-btn')?.remove();
+  document.body.append(el('a', { class: 'hat-btn', href: '/admin', 'aria-label': 'Host an event', title: 'Host an event' }, christmasTree()));
+}
+
+// Icons are drawn in the page, as the security policy allows no image files or data URLs beyond our own.
+function icon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    svg.append(node);
+  };
+  return { svg, shape };
+}
+
+function christmasTree() {
+  const { svg, shape } = icon();
+  shape('rect', { x: 28, y: 50, width: 8, height: 9, rx: 1.5, fill: '#6b3a1f' });
+  shape('path', { d: 'M32 30 L52 52 H12 Z', fill: '#0a5c3d' });
+  shape('path', { d: 'M32 20 L47 39 H17 Z', fill: '#0b6b47' });
+  shape('path', { d: 'M32 10 L42 26 H22 Z', fill: '#128a5d' });
+  shape('circle', { cx: 25, cy: 45, r: 2.6, fill: '#e0253f' });
+  shape('circle', { cx: 39, cy: 47, r: 2.6, fill: '#fff4dc' });
+  shape('circle', { cx: 35, cy: 34, r: 2.3, fill: '#e0253f' });
+  shape('circle', { cx: 27, cy: 23, r: 2, fill: '#fff4dc' });
+  shape('path', { d: 'M32 2 L34.4 7.2 L40 7.6 L35.7 11.2 L37 16.6 L32 13.7 L27 16.6 L28.3 11.2 L24 7.6 L29.6 7.2 Z', fill: '#c8102e', stroke: '#fff4dc', 'stroke-width': 1.2, 'stroke-linejoin': 'round' });
+  return svg;
+}
+
+function santaHat() {
+  const { svg, shape } = icon();
+  shape('path', { d: 'M12 46 C13 30 22 15 37 11 C47 8 55 13 56 24 C51 21 46 22 44 27 C41 34 44 41 52 46 Z', fill: '#c8102e' });
+  shape('path', { d: 'M37 11 C47 8 55 13 56 24 C51 21 46 22 44 27 C42 21 40 16 37 11 Z', fill: '#8a0b1e' });
+  shape('rect', { x: 7, y: 42, width: 50, height: 13, rx: 6.5, fill: '#fff8ec' });
+  shape('circle', { cx: 55, cy: 25, r: 6.5, fill: '#fff8ec' });
+  return svg;
+}
+
+/* ---------- join: people add themselves before the draw ---------- */
+async function join(token) {
+  const path = `join/${token}`;
+  const ev = await api(path);
+  const header = [el('h1', {}, ev.event), el('p', { class: 'lead' }, `${rupees(ev.budget)} budget · ${niceDate(ev.date)}`)];
+  if (!ev.open) {
+    show(...header, gift(''), el('div', { class: 'card' }, el('p', {}, 'The names have already been drawn, so this event is closed. If you should be in it, ask your host.')));
+    return;
+  }
+  const name = el('input', { id: 'me', maxlength: 40, placeholder: 'Your name', autocomplete: 'name' });
+  const error = el('div', { role: 'alert' });
+  show(...header, gift('wiggle'),
+    el('div', { class: 'card' }, el('h2', {}, 'Join in'),
+      el('label', { for: 'me' }, 'Your name'), name,
+      el('p', { class: 'muted' }, 'Use the name your group knows you by.'), error,
+      button('Count me in 🎁', async () => {
+        error.replaceChildren();
+        let res;
+        try { res = await api(path, 'POST', { name: name.value }); } catch (e) {
+          error.replaceChildren(el('div', { class: 'error' }, e.message));
+          return;
+        }
+        const url = location.origin + res.path;
+        show(el('h1', {}, `You're in, ${res.name}!`), gift('wiggle'),
+          el('div', { class: 'card green' }, el('h3', {}, 'Your secret link'),
+            el('p', {}, 'This link is the only way back to your page. Save it somewhere private, and never share it.'),
+            button('Copy my secret link', () => copy(url))),
+          el('a', { class: 'button red', href: res.path }, 'Go to my page'));
+      }, 'red')));
+}
+
+function admin() {
   let last;
   try { last = localStorage.getItem('santa-host'); } catch { /* private mode */ }
   show(el('h1', {}, 'Secret Santa'), el('p', { class: 'lead' }, 'Shh… set up a secret draw in a minute.'), gift('wiggle'),
@@ -123,14 +212,24 @@ function home() {
 }
 
 /* ---------- host: dashboard ---------- */
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Copied. Send it privately 🤫'); } catch {
+async function copy(text, done = 'Copied. Send it privately 🤫') {
+  try { await navigator.clipboard.writeText(text); toast(done); } catch {
     // Clipboard needs HTTPS; fall back to a selectable box.
     const box = el('input', { value: text, readonly: true, 'aria-label': 'Private link' });
     app.prepend(el('div', { class: 'card' }, 'Press and hold to copy:', box));
     box.select();
     scrollTo(0, 0);
   }
+}
+
+// The phone's share sheet where there is one, otherwise copy.
+async function share(url, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Secret Santa', text, url }); return; } catch (e) {
+      if (e.name === 'AbortError') return; // closed the share sheet
+    }
+  }
+  await copy(url, 'Event link copied. Paste it in your group chat 🎄');
 }
 
 async function host(token) {
@@ -140,10 +239,40 @@ async function host(token) {
   const keep = el('div', { class: 'card green' }, el('p', {}, 'This is your host page. Save its link, as it is the only way back.'),
     button('Copy my host link', () => copy(location.href)));
 
+  // Event controls, near the top: show or hide on the home page (until the draw), and remove.
+  // Show/hide updates in place, so unsaved edits in the form below are kept.
+  let listed = ev.listed;
+  const listedText = el('span', {});
+  const listedBtn = el('button', { type: 'button', class: 'small green' });
+  const paintListed = () => {
+    listedText.textContent = listed ? '👀 Shown on the home page' : '🙈 Hidden from the home page';
+    listedBtn.textContent = listed ? 'Hide event' : 'Show event';
+    listedBtn.setAttribute('aria-label', listed ? 'Hide this event from the home page' : 'Show this event on the home page');
+  };
+  listedBtn.addEventListener('click', async () => {
+    listedBtn.disabled = true;
+    try {
+      ({ listed } = await api(`${path}/listed`, 'PUT', { listed: !listed }));
+      paintListed();
+      toast(listed ? 'Anyone on the home page can now join' : 'Hidden. Only people with the link can join');
+    } catch (e) { toast(e.message); } finally { listedBtn.disabled = false; }
+  });
+  paintListed();
+  const controls = el('div', { class: 'card' }, el('h2', {}, 'Event controls'),
+    !ev.drawn && ev.joinPath && el('div', { class: 'row' }, listedText, listedBtn),
+    el('div', { class: 'row' }, el('span', {}, '🗑️ Remove this event for everyone'),
+      el('button', { type: 'button', class: 'small red', onclick: () => confirmRemove(token, ev) }, 'Remove event')));
+
   if (!ev.drawn) {
     const error = el('div', { role: 'alert' });
     let dirty = false;
-    const form = setupForm(ev, async (data) => { await api(path, 'PUT', data); toast('Saved'); await host(token); });
+    const form = setupForm(ev, async (data) => { await api(path, 'PUT', { ...data, base: ev.names }); toast('Saved'); await host(token); });
+    const joinUrl = ev.joinPath && location.origin + ev.joinPath;
+    const joinCard = joinUrl && el('div', { class: 'card' }, el('h2', {}, 'Share event link'),
+      el('p', {}, 'Send this to the group so everyone can add their own name. It works until you run the draw.'),
+      el('input', { value: joinUrl, readonly: true, 'aria-label': 'Event link', onfocus: (e) => e.target.select() }),
+      button('Share event link 📣', () => share(joinUrl, `Join our Secret Santa, ${ev.name}! Add your name here:`), 'green'),
+      button('Check who joined', () => host(token)));
     form.addEventListener('input', () => { dirty = true; });
     form.addEventListener('click', (e) => { if (e.target.closest('.chips, .row, .green')) dirty = true; });
     const run = button('Run the draw 🎲', async () => {
@@ -162,11 +291,11 @@ async function host(token) {
       await wait(1400);
       await host(token);
     }, 'red');
-    show(...header, el('div', { class: 'card' }, el('h2', {}, 'Ready?'), el('p', {}, `${ev.names.length} people are in. Once drawn, the list is sealed.`), run, error), keep, form);
+    show(...header, controls, el('div', { class: 'card' }, el('h2', {}, 'Ready?'), el('p', {}, `${ev.names.length} people are in. Once drawn, the list is sealed.`), run, error), joinCard, keep, form);
     return;
   }
 
-  show(...header,
+  show(...header, controls,
     el('div', { class: 'card' }, el('h2', {}, 'Private links'),
       el('p', {}, "Send each person only their own link. Opening someone else's spoils the secret!"),
       ev.links.map((l) => el('div', { class: 'row' }, el('span', {}, l.name),
@@ -175,6 +304,35 @@ async function host(token) {
       el('p', {}, ev.revealOpen ? 'Gather everyone round. This shows who gave to whom.' : `Locked until ${niceDate(ev.date)}. No peeking!`),
       Object.assign(button('Reveal day 🥁', () => confirmReveal(token), 'red'), { disabled: !ev.revealOpen })),
     keep);
+}
+
+// The remove page: the host types the event name, so it can't happen by a slip of the finger.
+function confirmRemove(token, ev) {
+  const typed = el('input', { id: 'confirm-name', autocomplete: 'off', placeholder: ev.name });
+  const error = el('div', { role: 'alert' });
+  const remove = button('Remove forever', async () => {
+    if (typed.value.trim() !== ev.name) return toast('Type the event name exactly to confirm.');
+    error.replaceChildren();
+    try { await api(`host/${token}`, 'DELETE'); } catch (e) {
+      error.replaceChildren(el('div', { class: 'error' }, e.message));
+      return;
+    }
+    try { if (localStorage.getItem('santa-host') === token) localStorage.removeItem('santa-host'); } catch { /* private mode */ }
+    show(el('h1', {}, 'Event removed'), el('p', { class: 'lead' }, `${ev.name} and everything in it are gone.`), gift(''),
+      el('a', { class: 'button green', href: '/admin' }, 'Host a new event'),
+      el('a', { class: 'button', href: '/' }, 'Back to the home page'));
+  }, 'red');
+  remove.disabled = true;
+  typed.addEventListener('input', () => { remove.disabled = typed.value.trim() !== ev.name; });
+  show(el('h1', {}, 'Remove this event?'), el('p', { class: 'lead' }, ev.name),
+    el('div', { class: 'card' }, el('h2', {}, 'This cannot be undone'),
+      el('ul', {},
+        el('li', {}, `All ${ev.names.length} people lose their page, their match, wishlists and notes.`),
+        el('li', {}, 'Your host link, the event link and every secret link stop working.'),
+        el('li', {}, 'The event leaves the home page list.')),
+      el('label', { for: 'confirm-name' }, `Type “${ev.name}” to confirm`), typed, error, remove),
+    button('Keep it, go back', () => host(token), 'green'));
+  typed.focus();
 }
 
 function confirmReveal(token) {
@@ -339,6 +497,11 @@ async function participant(token) {
 
 /* ---------- snow and lights ---------- */
 function decorate() {
+  // Company logo in the top-left corner, with a Santa hat on the middle figure.
+  const hat = santaHat();
+  hat.classList.add('brand-hat');
+  document.body.append(el('a', { class: 'brand', href: '/', 'aria-label': 'Connect and Heal, home' },
+    el('img', { src: '/logo.png', alt: '', width: 1821, height: 381 }), hat));
   const lights = document.getElementById('lights');
   const colours = ['#ff4d5e', '#38d996', '#ffd35c', '#fff4dc'];
   for (let i = 0; i < 14; i++) lights.append(el('i', { style: `--c:${colours[i % 4]};animation-delay:${(i % 5) * 0.33}s` }));
@@ -362,5 +525,5 @@ function decorate() {
 
 decorate();
 const [, kind, token] = location.pathname.split('/');
-const route = kind === 'host' ? () => host(token) : kind === 'p' ? () => participant(token) : home;
+const route = kind === 'host' ? () => host(token) : kind === 'p' ? () => participant(token) : kind === 'join' ? () => join(token) : kind === 'admin' ? admin : landing;
 Promise.resolve().then(route).catch((e) => show(el('h1', {}, 'Oh no'), el('p', { class: 'lead' }, e.message), el('button', { type: 'button', onclick: () => location.reload() }, 'Try again')));

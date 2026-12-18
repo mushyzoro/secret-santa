@@ -8,6 +8,18 @@ Needs Node 20 or newer. No packages to install.
     npm start            # http://localhost:3000
     npm test
 
+The front page `/` has two buttons: the Santa hat (top right) goes to `/admin`, where events are created, and
+**Join an event** lists every open event (not drawn yet, gift date not passed). Picking one opens its join page
+(`/join/...`), where people add their own name until the draw and then get their own secret link. The host page
+also has the join link to share.
+
+Because open events are listed on the front page, anyone who can reach the site can join them. New events are listed;
+the host can switch that off with **Hide event** under **Event controls** on the host page.
+**Remove event**, in the same card, deletes the event for good after the host types its name: every link stops working. A hidden event leaves the list, and only people
+with its join link can join.
+
+Already on Supabase from before join links? Run `supabase/schema.sql` again before you deploy this version.
+
 ## Switch on the AI buttons
 
 "Help me word this" and "Gift ideas" use Claude. They need an Anthropic API key, which is billed by usage:

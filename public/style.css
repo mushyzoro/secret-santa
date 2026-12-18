@@ -12,7 +12,7 @@ body{margin:0;min-height:100vh;font:400 17px/1.5 Nunito,system-ui,sans-serif;col
 #lights{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-around;border-top:2px solid #1d2b20;z-index:6;pointer-events:none}
 #lights i{width:11px;height:17px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 4px var(--c);animation:twinkle 1.8s ease-in-out infinite alternate}
 @keyframes twinkle{to{opacity:.25;box-shadow:0 0 3px 1px var(--c)}}
-main{max-width:480px;margin:0 auto;padding:44px 16px 80px;position:relative;z-index:1}
+main{max-width:480px;margin:0 auto;padding:119px 16px 80px;position:relative;z-index:1}
 h1,h2,h3{font-family:Festive,cursive;font-weight:700;line-height:1.1;margin:0 0 10px;text-align:center}
 h1{font-size:2.9rem;color:var(--gold);text-shadow:0 3px 0 #0006,0 0 24px #f2c14e66}
 h2{font-size:1.9rem}
@@ -28,6 +28,29 @@ textarea{resize:vertical}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button{display:block;width:100%;min-height:54px;margin-top:12px;font:800 1.1rem Nunito,system-ui,sans-serif;border-radius:999px;border:2px solid #fff3;cursor:pointer;
   background:linear-gradient(#ffd977,#e3a92c);color:var(--deep);box-shadow:0 4px 0 #8a5d0c,0 8px 18px #0005}
+a.button{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:54px;margin-top:12px;font:800 1.1rem Nunito,system-ui,sans-serif;border-radius:999px;border:2px solid #fff3;
+  background:linear-gradient(#ffd977,#e3a92c);color:var(--deep);box-shadow:0 4px 0 #8a5d0c,0 8px 18px #0005}
+a.button.red{background:linear-gradient(#bd1c33,#8a0b1e);color:var(--cream);box-shadow:0 4px 0 #4a0410}
+a.button.green{background:linear-gradient(#128a5d,#0a5c3d);color:var(--cream);box-shadow:0 4px 0 #04301f}
+.hat-btn{position:fixed;top:30px;right:14px;z-index:10;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--gold) 55%,#c98d1c);border:3px solid var(--cream);box-shadow:0 4px 0 #8a5d0c,0 8px 18px #0006}
+.hat-btn svg{width:46px;height:46px;transition:transform .25s;transform-origin:50% 90%}
+.hat-btn:hover svg,.hat-btn:focus-visible svg{transform:rotate(6deg) scale(1.08)}
+.hat-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d0c}
+/* company logo, top left; it scrolls away with the page */
+.brand{position:absolute;top:40px;left:12px;z-index:10;display:block;width:210px}
+.brand img{display:block;width:100%;height:auto}
+/* The hat sits on the top-left corner of the logo's white tile. */
+.brand-hat{position:absolute;left:-6px;top:-23px;width:34px;height:34px;transform:rotate(-20deg);pointer-events:none;filter:drop-shadow(0 2px 2px #0005)}
+/* Other pages sit 75px lower than before (44px, or 110px on narrow screens). */
+@media (max-width:680px){main{padding-top:185px}}
+/* Home page: the title and everything under it sit 150px lower. */
+main.home{padding-top:194px}
+@media (max-width:680px){main.home{padding-top:260px}}
+@media (max-width:420px){.brand{width:170px;top:38px;left:10px}.brand-hat{left:-5px;top:-19px;width:28px;height:28px}}
+@media (max-width:420px){.hat-btn{width:50px;height:50px;top:26px;right:8px}.hat-btn svg{width:36px;height:36px}}
+a.button.event{flex-direction:column;gap:0;padding:8px 18px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+a.button.event small{font-weight:700;font-size:.85rem;opacity:.85}
 button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d0c}
 button.red{background:linear-gradient(#bd1c33,#8a0b1e);color:var(--cream);box-shadow:0 4px 0 #4a0410}
 button.green{background:linear-gradient(#128a5d,#0a5c3d);color:var(--cream);box-shadow:0 4px 0 #04301f}

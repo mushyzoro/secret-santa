@@ -7,19 +7,27 @@ export function fileStore(dir) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'events.json');
   const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { events: {} };
-  const write = (ev) => {
-    data.events[ev.id] = structuredClone(ev);
+  const flush = () => {
     writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 });
     renameSync(`${file}.tmp`, file);
   };
+  const write = (ev) => { data.events[ev.id] = structuredClone(ev); flush(); };
   const uses = new Map();
   return {
     async load(kind, token) {
       const found = Object.values(data.events).find((e) =>
-        kind === 'host' ? e.hostToken === token : e.people.some((p) => p.token === token));
+        kind === 'host' ? e.hostToken === token
+          : kind === 'join' ? e.joinToken === token
+            : e.people.some((p) => p.token === token));
       return found && { ev: structuredClone(found), prev: JSON.stringify(found) };
     },
+    async listOpen(fromDate) {
+      return Object.values(data.events)
+        .filter((e) => !e.assign && e.joinToken && e.listed !== false && e.date >= fromDate)
+        .map((e) => ({ name: e.name, date: e.date, budget: e.budget, joinToken: e.joinToken }));
+    },
     async create(ev) { write(ev); },
+    async remove(id) { delete data.events[id]; flush(); },
     async save(ev, prev) {
       if (JSON.stringify(data.events[ev.id]) !== prev) return false;
       write(ev);
@@ -48,16 +56,26 @@ export function supabaseStore(url, secret) {
     if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
     return res.json();
   };
-  const row = (ev) => ({ host_token: ev.hostToken, tokens: ev.people.map((p) => p.token), data: ev });
+  const row = (ev) => ({ host_token: ev.hostToken, join_token: ev.joinToken ?? null, tokens: ev.people.map((p) => p.token), data: ev });
   return {
     async load(kind, token) {
       // Tokens come from the web address, so accept only the characters we generate.
       if (!/^[\w-]+$/.test(token)) return undefined;
-      const filter = kind === 'host' ? `host_token=eq.${token}` : `tokens=cs.{"${token}"}`;
+      const filter = kind === 'host' ? `host_token=eq.${token}`
+        : kind === 'join' ? `join_token=eq.${token}`
+          : `tokens=cs.{"${token}"}`;
       const [found] = await call(`santa_events?select=rev,data&${filter}`);
       return found && { ev: found.data, prev: found.rev };
     },
+    async listOpen(fromDate) {
+      // Select only the listed fields, never the event's other tokens.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return [];
+      return call('santa_events?select=joinToken:join_token,name:data->>name,date:data->>date,budget:data->budget'
+        + `&join_token=not.is.null&data->>assign=is.null&data->>date=gte.${fromDate}`
+        + '&or=(data->>listed.is.null,data->>listed.eq.true)&order=data->>date&limit=200');
+    },
     async create(ev) { await call('santa_events', 'POST', { id: ev.id, ...row(ev) }); },
+    async remove(id) { await call(`santa_events?id=eq.${encodeURIComponent(id)}`, 'DELETE'); },
     async save(ev, rev) {
       // Updates only if the revision is unchanged since it was read.
       const changed = await call(`santa_events?id=eq.${ev.id}&rev=eq.${rev}`, 'PATCH', { rev: rev + 1, ...row(ev) });
